@@ -1,0 +1,4 @@
+interface:
+  display_name: "MV 与剧集视频制作"
+  short_description: "建逐字时间轴、写演唱／对白镜头提示词、检查口型并按帧拼接成片"
+  default_prompt: "用 $mv-video-production 把这段歌曲（或对白）和参考图做成视频，先验证一个对口型镜头。"

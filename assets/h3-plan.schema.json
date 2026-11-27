@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mv-video-production/h3-plan.schema.json",
+  "title": "H3 演唱／对白请求计划",
+  "description": "prepare-h3-performance.py 的本地计划格式，不是服务端 API 字段。所有时间都是母版绝对秒数。字段含义见 references/models/minimax-h3.md。",
+  "oneOf": [
+    { "$ref": "#/$defs/performancePlan" },
+    { "$ref": "#/$defs/legacySingingPlan" }
+  ],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "seconds": { "type": "number", "minimum": 0 },
+    "nullableSeconds": { "type": ["number", "null"], "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "index": { "type": "integer", "minimum": 1 },
+    "state": { "enum": ["candidate", "verified", "unresolved"] },
+    "word": {
+      "type": "object",
+      "required": ["text", "start", "end", "state", "basis"],
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "start": { "$ref": "#/$defs/nullableSeconds" },
+        "end": { "$ref": "#/$defs/nullableSeconds" },
+        "state": { "$ref": "#/$defs/state" },
+        "basis": { "$ref": "#/$defs/text" },
+        "line": { "$ref": "#/$defs/index", "description": "新版计划：所属 lines 的 1 起始序号；多句时必填。" }
+      }
+    },
+    "performanceEvent": {
+      "type": "object",
+      "required": ["label", "kind", "start", "end", "state", "basis", "voice", "mouth", "expression"],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "kind": { "type": "string" },
+        "start": { "$ref": "#/$defs/seconds" },
+        "end": { "$ref": "#/$defs/seconds" },
+        "state": { "enum": ["candidate", "verified"] },
+        "basis": { "$ref": "#/$defs/text" },
+        "voice": { "$ref": "#/$defs/text" },
+        "mouth": { "$ref": "#/$defs/text" },
+        "expression": { "$ref": "#/$defs/text" },
+        "subject": { "$ref": "#/$defs/index", "description": "新版计划：执行该动作的 <Subject N>；画面中有多人时必填。" }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["path", "role"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text", "description": "相对路径基于计划文件目录；数组顺序就是 <Picture N> 序号。" },
+        "role": { "$ref": "#/$defs/text" }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "required": ["description", "picture_indices"],
+      "properties": {
+        "description": { "$ref": "#/$defs/text" },
+        "picture_indices": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/index" } }
+      }
+    },
+    "requestParameters": {
+      "type": "object",
+      "required": ["model", "width", "height", "seed", "steps", "fast", "stream", "preview", "ref_image_size"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string", "pattern": "REF2VA" },
+        "width": { "$ref": "#/$defs/index" },
+        "height": { "$ref": "#/$defs/index" },
+        "seed": { "type": "integer", "minimum": 0 },
+        "steps": { "$ref": "#/$defs/index" },
+        "fast": { "type": "boolean" },
+        "stream": { "type": "boolean" },
+        "preview": { "type": "boolean" },
+        "ref_image_size": { "$ref": "#/$defs/text" }
+      }
+    },
+    "render": {
+      "type": "object",
+      "required": ["fps", "frame_base", "frame_step", "max_frames"],
+      "properties": {
+        "fps": { "$ref": "#/$defs/index" },
+        "frame_base": { "$ref": "#/$defs/index" },
+        "frame_step": { "$ref": "#/$defs/index" },
+        "max_frames": { "$ref": "#/$defs/index" },
+        "num_frames": { "$ref": "#/$defs/index" }
+      }
+    },
+    "common": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "master_sha256": { "$ref": "#/$defs/sha256" },
+        "master_start": { "$ref": "#/$defs/seconds" },
+        "master_end": { "$ref": "#/$defs/seconds" },
+        "sample_range": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
+        "scene": { "$ref": "#/$defs/text" },
+        "camera": { "$ref": "#/$defs/text" },
+        "lighting_environment": { "$ref": "#/$defs/text" },
+        "ending": { "$ref": "#/$defs/text" },
+        "constraints": { "type": "string" },
+        "references": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/reference" } },
+        "subjects": { "type": "array", "items": { "$ref": "#/$defs/subject" } },
+        "words": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/word" } },
+        "request_parameters": { "$ref": "#/$defs/requestParameters" },
+        "render": { "$ref": "#/$defs/render" },
+        "allow_local_mixed_conditioning": { "type": "boolean" },
+        "first_frame_ref": { "$ref": "#/$defs/index" },
+        "last_frame_ref": { "$ref": "#/$defs/index" }
+      }
+    },
+    "performancePlan": {
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "type": "object",
+      "required": ["schema", "mode", "id", "master_sha256", "master_start", "master_end", "scene", "camera",
+                   "lighting_environment", "ending", "lines", "words", "performance", "references",
+                   "request_parameters", "render"],
+      "properties": {
+        "schema": { "const": "mv-h3-performance-plan-v1" },
+        "mode": { "enum": ["singing", "dialogue"] },
+        "language": { "$ref": "#/$defs/text" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["speaker", "text"],
+            "properties": {
+              "speaker": { "$ref": "#/$defs/text" },
+              "text": { "$ref": "#/$defs/text" },
+              "occurrence": { "$ref": "#/$defs/text" },
+              "subject": { "$ref": "#/$defs/index" }
+            }
+          }
+        },
+        "performance": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/performanceEvent" } }
+      },
+      "if": { "properties": { "mode": { "const": "singing" } } },
+      "then": {
+        "properties": {
+          "performance": { "items": { "properties": {
+            "kind": { "enum": ["lead_in", "singing", "sustain", "breath", "release", "listening"] } } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "performance": { "items": { "properties": {
+            "kind": { "enum": ["lead_in", "speaking", "pause", "breath", "release", "listening"] } } } }
+        }
+      }
+    },
+    "legacySingingPlan": {
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "type": "object",
+      "required": ["schema", "id", "master_sha256", "master_start", "master_end", "lyrics", "occurrence", "singer",
+                   "scene", "camera", "lighting_environment", "ending", "words", "performance", "references",
+                   "request_parameters", "render"],
+      "properties": {
+        "schema": { "const": "mv-h3-singing-plan-v1" },
+        "lyrics": { "$ref": "#/$defs/text" },
+        "occurrence": { "$ref": "#/$defs/text" },
+        "singer": { "$ref": "#/$defs/text" },
+        "performance": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [{ "$ref": "#/$defs/performanceEvent" }],
+            "properties": { "kind": { "enum": ["lead_in", "singing", "sustain", "breath", "release"] } }
+          }
+        }
+      }
+    }
+  }
+}

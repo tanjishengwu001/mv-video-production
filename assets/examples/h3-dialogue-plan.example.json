@@ -1,0 +1,54 @@
+{
+  "schema": "mv-h3-performance-plan-v1",
+  "mode": "dialogue",
+  "id": "E02-S05-C012-v1",
+  "master_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "master_start": 12.0,
+  "master_end": 14.5,
+  "language": "中文普通话",
+  "scene": "雨夜的公交站。<Subject 1> 站在画左，<Subject 2> 站在画右，两人隔着一臂距离，侧身相对。",
+  "lines": [
+    { "speaker": "林夏", "text": "你还会回来吗？", "occurrence": "本场第 1 句", "subject": 1 },
+    { "speaker": "周远", "text": "会的。", "occurrence": "本场第 2 句，压着林夏句尾抢话", "subject": 2 }
+  ],
+  "subjects": [
+    { "description": "林夏，齐耳短发，深色风衣", "picture_indices": [1] },
+    { "description": "周远，寸头，灰色连帽衫", "picture_indices": [2] }
+  ],
+  "references": [
+    { "path": "refs/linxia-portrait.png", "role": "林夏的五官、发型与服装" },
+    { "path": "refs/zhouyuan-portrait.png", "role": "周远的五官、发型与服装" },
+    { "path": "refs/busstop-front.png", "role": "公交站正面广角，本镜的空间、雨棚与来光" }
+  ],
+  "words": [
+    { "text": "你", "start": 12.10, "end": 12.28, "state": "candidate", "basis": "stable-ts 对白候选", "line": 1 },
+    { "text": "还", "start": 12.30, "end": 12.46, "state": "candidate", "basis": "stable-ts 对白候选", "line": 1 },
+    { "text": "会", "start": 12.48, "end": 12.68, "state": "candidate", "basis": "stable-ts 对白候选", "line": 1 },
+    { "text": "回", "start": 12.70, "end": 12.92, "state": "candidate", "basis": "stable-ts 对白候选", "line": 1 },
+    { "text": "来", "start": 12.95, "end": 13.12, "state": "candidate", "basis": "stable-ts 对白候选", "line": 1 },
+    { "text": "吗", "start": 13.15, "end": 13.40, "state": "candidate", "basis": "句尾上扬，尾部与周远重叠", "line": 1 },
+    { "text": "会", "start": 13.30, "end": 13.55, "state": "candidate", "basis": "叠在林夏句尾，听审确认是抢话", "line": 2 },
+    { "text": "的", "start": 13.55, "end": 13.90, "state": "candidate", "basis": "stable-ts 对白候选", "line": 2 }
+  ],
+  "performance": [
+    { "label": "林夏发问", "kind": "speaking", "start": 12.05, "end": 13.45, "state": "candidate", "basis": "第 1 句候选范围",
+      "voice": "轻声，语速偏慢，“回来”加重，句尾上扬", "mouth": "按字开合，“回”圆唇，“吗”展唇上扬后停住", "expression": "抬眼看周远，眉梢上提", "subject": 1 },
+    { "label": "林夏听答", "kind": "listening", "start": 13.45, "end": 14.50, "state": "candidate", "basis": "第 1 句结束后",
+      "voice": "不发声", "mouth": "双唇微开后慢慢合上，不做口型", "expression": "眼眶发热，嘴角先抖再压住", "subject": 1 },
+    { "label": "周远听问", "kind": "listening", "start": 12.00, "end": 13.25, "state": "candidate", "basis": "第 2 句开始前",
+      "voice": "不发声", "mouth": "闭唇，下颌收紧", "expression": "视线先避开，听到“回来”时看回林夏", "subject": 2 },
+    { "label": "周远抢答", "kind": "speaking", "start": 13.25, "end": 13.95, "state": "candidate", "basis": "第 2 句候选范围",
+      "voice": "低沉、短促，压着对方句尾", "mouth": "“会”圆唇较小，“的”舌尖轻点后收", "expression": "点头一次，目光稳定", "subject": 2 },
+    { "label": "周远停顿", "kind": "pause", "start": 13.95, "end": 14.50, "state": "candidate", "basis": "答句之后",
+      "voice": "不发声，呼气", "mouth": "唇自然闭合", "expression": "肩膀放松，仍看着林夏", "subject": 2 }
+  ],
+  "camera": "50 mm lens，过 <Subject 2> 右肩拍 <Subject 1> 的中近景，固定机位，遵守两人连线的同一侧轴线。<Subject 1> 近眼对焦，<Subject 2> 肩部在焦外。",
+  "lighting_environment": "雨棚顶的冷白灯从上方偏左照下，路灯从画外右后方给出暖色轮廓光；雨声居后，对白居前。",
+  "ending": "<Subject 1> 听完答句，嘴唇合上，视线仍停在 <Subject 2> 脸上，构图保持半拍后切到反打。",
+  "request_parameters": {
+    "model": "video/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+    "width": 1280, "height": 736, "seed": 1, "steps": 30,
+    "fast": true, "stream": true, "preview": false, "ref_image_size": "match"
+  },
+  "render": { "fps": 24, "frame_base": 5, "frame_step": 17, "max_frames": 328 }
+}

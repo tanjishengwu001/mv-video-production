@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歌词逐字时间轴</title>
+<style>
+:root{color-scheme:light;--ink:#1d382f;--muted:#647a6d;--paper:#f1f4ed;--line:#d8e1d6;--gold:#c99440;--warn:#ad522f;--green:#31654c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+header,main{max-width:1440px;margin:auto;padding:22px 28px}header{padding-bottom:0}h1{font-size:30px;letter-spacing:.03em;margin:2px 0}h2{font-size:18px;margin:0 0 8px}p{margin:7px 0}small,.subtle{color:var(--muted)}.eyebrow{color:#8a7347;letter-spacing:.16em;font-size:12px}.notice{background:#fff5df;color:#704c1f;padding:12px 15px;border-radius:10px;margin:16px 0}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:15px;box-shadow:0 6px 24px #274c3710}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row.spread{justify-content:space-between}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:15px}.layout>.card{min-width:0}button,select,input{font:inherit}button,select,input[type=number]{border:1px solid #bed0c0;border-radius:8px;background:#fff;color:var(--ink);padding:7px 10px}button{cursor:pointer}button:hover{border-color:var(--green)}button.primary{background:var(--green);color:white;border-color:var(--green)}button.active{background:#e5f0e4;border-color:var(--green)}button:disabled{opacity:.45;cursor:not-allowed}input[type=number]{width:108px;font-variant-numeric:tabular-nums}label{color:var(--muted)}.clock{font-variant-numeric:tabular-nums;font-weight:650;font-size:18px}.progress{color:var(--green);font-weight:600}.warn{color:var(--warn)}
+canvas{display:block;width:100%;border-radius:9px;background:#f7f9f4;touch-action:none}#overview{height:68px;cursor:pointer}#detail{height:302px;cursor:crosshair}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.tokens{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.token{min-width:42px;padding:6px 9px;background:#f8faf7}.token.current{border-color:var(--green);box-shadow:0 0 0 2px #87b89766}.token.verified{background:#e0f3e3}.token.flagged{color:#a64f2a;border-color:#e9b69e}.token small{display:block;font-size:10px;line-height:1.3}.metric{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}.status{min-height:25px;color:var(--green);font-size:13px}.field{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}.field strong{width:42px}.mini{padding:5px 8px;font-size:13px}.candidate{padding:10px;background:#f5f8f3;border-radius:8px;margin:8px 0;font-size:13px}.warning-list{font-size:13px;color:var(--warn)}.files input{max-width:240px}.footer{color:var(--muted);font-size:12px;padding-bottom:24px}
+.spectrum-panel{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:15px}.spectrum-panel h3{font-size:15px;margin:0}.spectrum-panel p{font-size:12px;color:var(--muted)}#spectrum{height:230px;background:#070b12;cursor:crosshair}#flux{height:60px;background:#10251e;cursor:crosshair}.spectrum-scale{display:inline-block;width:92px;height:8px;border-radius:3px;background:linear-gradient(90deg,#140d29,#3b528b,#21918c,#5ec962,#fde725);margin:0 4px}
+@media(max-width:850px){header,main{padding-left:14px;padding-right:14px}.layout{grid-template-columns:1fr}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">MUSIC VIDEO · LYRIC ALIGNMENT</div>
+  <h1 id="title">歌词逐字时间轴</h1>
+  <p class="subtle">在同一条母带时间线上，听声音、看波形、调整字头与字尾。</p>
+  <div class="notice">综合时间与模型原始时间都只是候选；拖动或数值修改后仍须听审。模型分数不是准确率；零时长、合并字与不同候选的分歧需要特别检查。来源歌词的字形不同或跨句时不会猜测映射。只有主动标记的字才会显示为“已听审”。<div id="coverage"></div></div>
+  <details class="card"><summary><strong>时间不准时，怎样逐字校准？</strong></summary>
+    <ol>
+      <li>选一句再选一个字，先听原曲、再切换到分离人声；必要时开启循环和慢速。分离人声仅供辅助，应回到原曲确认。</li>
+      <li>观察放大波形、频谱图、频谱变化曲线与多排候选。结合人声谐波、辅音噪声和相邻字推测字头与收音；模型分歧或听不清时暂留待核。</li>
+      <li>拖动上排字块的左边缘调整字头、右边缘调整字尾，中间整体移动；也可直接输入母带秒数或用 ±0.01 秒按钮微调。切换视野可放大时间线。</li>
+      <li>正常速度重听整句，通过后逐字点击“标为已听审”，再导出 JSON；后续修改会恢复待审状态。音轨若有整体错位，先修正人声轨零点。</li>
+      <li>导出已听审的时间轴后，可用 MV 制作技能中的 <code>split-lyric-audio.py</code> 按采样点切出各句 WAV；脚本校验母带哈希，只切已听审的字，并记录母带与片内时间以及邻句重叠警告。</li>
+      <li>歌词时间校准后仍需另外检查视频嘴形；稳定的整体错位可按帧调整，局部错位需要换已有镜头或用合适的插镜遮切。</li>
+    </ol>
+  </details>
+</header>
+<main>
+  <section class="card">
+    <div class="row spread"><div><h2>整曲定位</h2><span class="metric">点击波形跳转；浅色窗口表示下方放大的区间。</span></div><div class="progress" id="progress"></div></div>
+    <canvas id="overview" aria-label="整首歌波形" tabindex="0"></canvas>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="play">播放</button><button id="prev">上一句</button><button id="next">下一句</button>
+      <button id="phrasePlay">播放本句</button><button id="wordPlay">播放本字</button><button id="loop">循环：关</button>
+      <label>音源 <select id="source"></select></label><label>速度 <select id="speed"><option value="1">1×</option><option value="0.8">0.8×</option><option value="0.6">0.6×</option><option value="0.5">0.5×</option></select></label>
+      <span class="clock" id="clock">00:00.000</span><span class="subtle" id="audioDuration"></span>
+    </div>
+    <div class="row" style="margin-top:10px"><label>人声轨零点（相对母带，秒） <input id="stemOffset" type="number" step="0.01" value="0"></label><small>默认 0 为假设；若分离轨相对母带错位，可在此修正。</small></div>
+  </section>
+  <div class="layout">
+    <section class="card">
+      <div class="row spread"><div><h2 id="lineTitle">乐句</h2><div class="metric" id="lineTiming"></div></div><label>视野 <select id="zoom"><option value="4">4 秒</option><option value="8">8 秒</option><option value="12" selected>12 秒</option><option value="24">24 秒</option><option value="40">40 秒</option></select></label></div>
+      <div class="row" style="margin:10px 0"><button class="mini" id="windowPrev">← 平移</button><button class="mini" id="windowNext">平移 →</button><button class="mini" id="center">定位当前字</button><span class="metric" id="windowLabel"></span></div>
+      <canvas id="detail" aria-label="放大的声音波形及逐字时间轴" tabindex="0"></canvas>
+      <div class="legend" style="margin-top:9px"><span><i class="swatch" style="background:#5e9273"></i>当前可编辑字</span><span><i class="swatch" style="background:#a381ae"></i>第一模型参考</span><span><i class="swatch" style="background:#cfaa68"></i>第二模型参考</span><span id="thirdLegend" hidden><i class="swatch" style="background:#6991b1"></i>第三模型参考</span><span><i class="swatch" style="background:#ce7756"></i>时间存疑或未定位</span><span>* 表示合并词；拖动上排字块或边缘调整时间。</span></div>
+      <div class="spectrum-panel">
+        <div class="row spread"><div><h3>频谱图与变化曲线</h3><span class="metric" id="spectrumStatus">正在准备频谱</span></div><label>频率范围 <select id="spectrumRange"><option value="4000">0–4 kHz</option><option value="8000">0–8 kHz</option></select></label></div>
+        <p>横轴与上方歌词共用母带时间；纵轴是频率，颜色越亮能量越强。浅色框为当前字；紫、黄、蓝虚线分别标出第一、二、三模型对该字的区间边缘。点击图像定位播放头。弱 <span class="spectrum-scale"></span> 强</p>
+        <canvas id="spectrum" aria-label="当前音轨的时频谱图" tabindex="0"></canvas>
+        <p>频谱变化曲线（各音轨独立归一化）：峰值也可能来自辅音、伴奏或人声分离伪影，不等同于字头。</p>
+        <canvas id="flux" aria-label="当前音轨的频谱变化曲线" tabindex="0"></canvas>
+      </div>
+      <div class="tokens" id="tokens"></div>
+      <div class="row"><label>跳至乐句 <select id="phraseSelect"></select></label><button class="mini" id="centerPlayhead">定位播放头</button></div>
+    </section>
+    <section class="card">
+      <div class="row spread"><h2>校准当前字</h2><strong id="wordLabel">—</strong></div>
+      <div class="metric" id="wordState"></div>
+      <div class="field"><strong>字头</strong><button class="mini" data-field="start" data-delta="-0.01">−0.01</button><input id="start" type="number" step="0.01" min="0"><button class="mini" data-field="start" data-delta="0.01">+0.01</button></div>
+      <div class="field"><strong>字尾</strong><button class="mini" data-field="end" data-delta="-0.01">−0.01</button><input id="end" type="number" step="0.01" min="0"><button class="mini" data-field="end" data-delta="0.01">+0.01</button></div>
+      <div class="row"><button id="verify">标为已听审</button><button id="reset">恢复综合候选</button></div>
+      <div class="warning-list" id="warnings"></div><div class="candidate" id="candidates"></div>
+      <p class="metric">键盘：空格播放／暂停；左右方向键按 0.04 秒移动播放头。时间输入框内可直接输入秒数。</p>
+      <div class="status" id="status" role="status"></div>
+    </section>
+  </div>
+  <section class="card files"><h2>保存与恢复</h2><p>修改会尝试保存在当前浏览器；请导出 JSON 留档。重新打开时可导入，系统会核对母带文件的 SHA-256。未听审的字仍会保留待核状态。</p><div class="row"><button class="primary" id="export">导出时间轴 JSON</button><label>导入已保存时间轴 <input type="file" id="import" accept="application/json,.json"></label><span class="metric" id="saved"></span></div></section>
+  <p class="footer">音频保存在此页面相邻的素材目录中；导出的 JSON 只含时间、状态和音频校验值，不含音频。移动页面时请一起保留素材目录。页面不会自动判定口型同步。</p>
+</main>
+<audio id="player" preload="metadata"></audio>
+<script id="project" type="application/json">__PROJECT_DATA__</script>
+<script>
+"use strict";
+const rawProject=document.getElementById('project').textContent.trim();
+if(!rawProject.startsWith('{')){
+  const warn=document.createElement('div');
+  warn.className='notice';
+  warn.style.cssText='border-color:#c95f4a;background:#fff3ef;color:#7a2414;font-weight:600;margin-bottom:14px';
+  warn.textContent='空白模板：尚未加载项目数据。请通过 scripts/build-lyric-review.py 生成带母版音频与候选时间的项目审看页，切勿直接交付此模板文件。';
+  document.querySelector('header').prepend(warn);
+  document.querySelector('main').hidden=true;
+  throw Error('Template has no project payload.');
+}
+const project=JSON.parse(rawProject);
+const $=id=>document.getElementById(id), player=$('player'), overview=$('overview'), detail=$('detail'), spectrumCanvas=$('spectrum'), fluxCanvas=$('flux');
+const key='lyric-review-v1:'+project.audio[0].sha256;
+let line=0,word=0,viewStart=0,viewSpan=12,activeSource=0,loopRange=null,drag=null,sourceSequence=0,sourceReady=Promise.resolve();
+const mediaCache=[];
+const spectrumImageCache=new Map();
+const states={auto:'自动候选',estimated:'综合估计，待听审',missing:'未定位',edited:'已调整，待听审',verified:'已听审'};
+function current(){return project.phrases[line]?.words[word]}
+function clamp(x,min,max){return Math.min(max,Math.max(min,x))}
+function round(x){return Math.round(x*1000)/1000}
+function format(x){if(!Number.isFinite(x))return '—';const m=Math.floor(x/60),s=(x-m*60).toFixed(3).padStart(6,'0');return String(m).padStart(2,'0')+':'+s}
+function masterTime(){return player.currentTime+(project.audio[activeSource].offset||0)}
+function targetTime(t){const a=project.audio[activeSource];return clamp(t-(a.offset||0),0,Math.max(0,a.duration-.001))}
+function seek(t){if(player.readyState<1){say('音频正在加载');return}player.currentTime=targetTime(t);draw()}
+async function seekPrecise(t){const target=targetTime(t);if(Math.abs(player.currentTime-target)<.001)return;await new Promise((resolve,reject)=>{const done=()=>{player.removeEventListener('error',fail);resolve()},fail=()=>{player.removeEventListener('seeked',done);reject(Error('seek failed'))};player.addEventListener('seeked',done,{once:true});player.addEventListener('error',fail,{once:true});player.currentTime=target;if(!player.seeking&&Math.abs(player.currentTime-target)<.001){player.removeEventListener('seeked',done);player.removeEventListener('error',fail);resolve()}})}
+async function loadSource(index,time,resume){const sequence=++sourceSequence;player.pause();let uri=project.audio[index].uri;if(location.protocol!=='file:'){if(!mediaCache[index]){const response=await fetch(uri);if(!response.ok)throw Error('无法读取音频');mediaCache[index]=URL.createObjectURL(await response.blob())}uri=mediaCache[index]}if(sequence!==sourceSequence)return;await new Promise((resolve,reject)=>{player.onloadedmetadata=()=>resolve();player.onerror=()=>reject(Error('无法加载音频'));player.src=uri;player.load()});if(sequence!==sourceSequence)return;await seekPrecise(time);if(resume)await player.play();draw()}
+function say(t){$('status').textContent=t}
+function serialize(){return {schema:'mv-lyric-timing-v1',timeline_revision:project.timeline_revision||null,title:project.title,duration:project.duration,model_labels:project.model_labels,audio:project.audio.map(a=>({name:a.name,sha256:a.sha256,offset:a.offset})),phrases:project.phrases,exported_at:new Date().toISOString()}}
+function saveLocal(){try{localStorage.setItem(key,JSON.stringify(serialize()));$('saved').textContent='已保存到当前浏览器';return true}catch(e){$('saved').textContent='浏览器本地保存不可用，请导出 JSON';return false}}
+function restore(data,{upgradeAuto=false}={}){if(!data||data.schema!=='mv-lyric-timing-v1'||data.audio?.[0]?.sha256!==project.audio[0].sha256||!Array.isArray(data.phrases))throw Error('时间轴与当前母带不一致');if(data.phrases.length!==project.phrases.length||data.phrases.some((p,i)=>p.index!==project.phrases[i].index||p.words?.length!==project.phrases[i].words.length||p.words.some((w,j)=>w.text!==project.phrases[i].words[j].text)))throw Error('歌词结构不一致');for(let i=0;i<data.phrases.length;i++){for(let j=0;j<data.phrases[i].words.length;j++){let a=data.phrases[i].words[j],b=project.phrases[i].words[j];if(a.start!==null&&(!Number.isFinite(a.start)||a.start<0||a.start>project.duration))throw Error('字头越界');if(a.end!==null&&(!Number.isFinite(a.end)||a.end<0||a.end>project.duration))throw Error('字尾越界');if(a.start!==null&&a.end!==null&&a.end<a.start)throw Error('字尾早于字头');if(a.state==='verified'&&!(a.end>a.start))throw Error('零时长不能标记已听审');if(upgradeAuto&&data.timeline_revision!==project.timeline_revision&&['auto','missing','estimated'].includes(a.state))continue;b.start=a.start;b.end=a.end;b.state=states[a.state]?a.state:'edited'}}if(data.audio[1]&&project.audio[1]&&data.audio[1].sha256===project.audio[1].sha256&&Number.isFinite(data.audio[1].offset))project.audio[1].offset=data.audio[1].offset}
+function flagged(w){const flags=[];if(w.estimate?.note)flags.push('综合候选：'+w.estimate.note);const models=[['模型一',w.primary],['模型二',w.secondary],['模型三',w.tertiary]];if(models.every(([,x])=>!x))flags.push('没有自动时间，需要手动定位');for(const [name,x] of models)if(x){if(x.grouped)flags.push(name+'原始候选把多个字合为一段，不能作为单字时间');if(Number.isFinite(x.start)&&Number.isFinite(x.end)&&Math.round((x.end-x.start)*1000)<=40)flags.push(name+'时长为零或很短');if(Number.isFinite(x.score)&&x.score<.3)flags.push(name+'分数较低（不是准确率）')}for(let i=0;i<models.length;i++)for(let j=i+1;j<models.length;j++){const [an,a]=models[i],[bn,b]=models[j];if(a&&b&&Number.isFinite(a.start)&&Number.isFinite(b.start)&&Math.round(Math.abs(a.start-b.start)*1000)>100)flags.push(an+'与'+bn+'的字头相差超过 0.10 秒')}return flags}
+function candidateText(name,x){if(!x)return name+'：无候选';return name+'：'+format(x.start)+'–'+format(x.end)+(Number.isFinite(x.score)?'，模型分数 '+x.score.toFixed(3):'')+(x.grouped?'（合并字）':'')}
+function wordBounds(w){if(!w||!Number.isFinite(w.start)||!Number.isFinite(w.end))return null;return [w.start,w.end]}
+function setWord(which,value){const w=current();if(!w||!Number.isFinite(value)||value<0||value>project.duration){say('请输入母带范围内的时间');return false}const other=which==='start'?w.end:w.start;if(Number.isFinite(other)&&((which==='start'&&value>other)||(which==='end'&&value<other))){say('字头不能晚于字尾');return false}w[which]=round(value);w.state='edited';saveLocal();say('已调整，需重新听审并标记');render();return true}
+function updateState(){let all=0,verified=0,matched=0,grouped=0;for(const p of project.phrases)for(const w of p.words){all++;if(w.state==='verified')verified++;if(w.tertiary){matched++;if(w.tertiary.grouped)grouped++}}$('progress').textContent=`已标记听审 ${verified} / ${all} 字`;$('coverage').textContent=project.model_labels[2]?`第三组（${project.model_labels[2]}）：${matched} / ${all} 字有候选，其中 ${grouped} 字属于合并词；未匹配字请核对原词。`:'';return [verified,all]}
+function render(){const p=project.phrases[line],w=current();$('title').textContent=project.title;$('lineTitle').textContent=`${String(p.index).padStart(2,'0')} · ${p.lyric}`;$('lineTiming').textContent=`句级参考 ${format(p.start)}–${format(p.end)}（非逐字认证）`;$('phraseSelect').value=String(line);$('prev').disabled=line===0;$('next').disabled=line===project.phrases.length-1;$('wordLabel').textContent=w?.text||'—';$('wordState').textContent=w?(states[w.state]||'待核'):'无可编辑字';$('start').value=Number.isFinite(w?.start)?w.start.toFixed(3):'';$('end').value=Number.isFinite(w?.end)?w.end.toFixed(3):'';$('verify').disabled=!wordBounds(w)||w.end<=w.start;$('warnings').replaceChildren(...(w?flagged(w).map(t=>{const el=document.createElement('p');el.textContent='• '+t;return el}):[]));$('candidates').textContent=w?[candidateText('模型一 · '+(project.model_labels[0]||'自动候选'),w.primary),candidateText('模型二 · '+(project.model_labels[1]||'自动候选'),w.secondary),...(project.model_labels[2]?[candidateText('模型三 · '+project.model_labels[2],w.tertiary)]:[])].join('\n'):'';$('candidates').style.whiteSpace='pre-line';$('tokens').replaceChildren(...p.words.map((item,i)=>{const b=document.createElement('button');b.className='token'+(i===word?' current':'')+(item.state==='verified'?' verified':'')+(flagged(item).length?' flagged':'');b.textContent=item.text;const x=document.createElement('small');x.textContent=Number.isFinite(item.start)?item.start.toFixed(2):'待定位';b.append(x);b.onclick=()=>{word=i;centerWord();render()};return b}));$('windowLabel').textContent=`${format(viewStart)}–${format(viewStart+viewSpan)}`;updateState();draw()}
+function canvasSize(c){const ratio=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*ratio)||c.height!==Math.round(h*ratio)){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}const ctx=c.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);return [ctx,w,h]}
+function drawWave(ctx,w,h,start,span,track){ctx.fillStyle='#f7f9f4';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#d9e7dc';ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();ctx.strokeStyle='#83ad90';ctx.beginPath();const a=project.audio[track],rate=project.peak_rate,off=a.offset||0;for(let x=0;x<w;x++){let t=start+x/w*span-off,i=Math.floor(t*rate),peak=a.peaks[i];if(!peak)continue;ctx.moveTo(x,h/2-peak[1]*h*.43);ctx.lineTo(x,h/2-peak[0]*h*.43)}ctx.stroke()}
+function drawOverview(){const [ctx,w,h]=canvasSize(overview);drawWave(ctx,w,h,0,project.duration,activeSource);ctx.fillStyle='#d0e4c966';ctx.fillRect(viewStart/project.duration*w,0,viewSpan/project.duration*w,h);ctx.strokeStyle='#c1773f';let x=masterTime()/project.duration*w;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+function drawDetail(){
+ const [ctx,w,h]=canvasSize(detail);ctx.clearRect(0,0,w,h);drawWave(ctx,w,94,viewStart,viewSpan,activeSource);
+ ctx.font='12px -apple-system,sans-serif';ctx.fillStyle='#637a6b';
+ for(let t=Math.ceil(viewStart);t<=viewStart+viewSpan;t++){const x=(t-viewStart)/viewSpan*w;ctx.fillText(String(t)+'s',x+3,108)}
+ const p=project.phrases[line],drawn=new Set();
+ for(const [i,item] of p.words.entries())for(const [row,field] of [[0,null],[1,'primary'],[2,'secondary'],[3,'tertiary']]){
+  const source=row?item[field]:item;if(!source||!Number.isFinite(source.start)||!Number.isFinite(source.end))continue;
+  let label=item.text;
+  if(row&&source.grouped){const groupKey=row+':'+source.group_id;if(drawn.has(groupKey))continue;drawn.add(groupKey);label=p.words.filter(x=>x[field]?.grouped&&x[field].group_id===source.group_id).map(x=>x.text).join('')+'*'}
+  const x=(source.start-viewStart)/viewSpan*w,ew=(source.end-viewStart)/viewSpan*w-x;if(x>w||x+ew<0)continue;
+  const width=Math.max(5,ew),y=122+row*42;ctx.fillStyle=row===3?'#6991b1':row===2?'#d5ae6c':row===1?'#a381ae':item.state==='verified'?'#4c9a69':flagged(item).length?'#cb795c':'#6a9b79';
+  ctx.globalAlpha=row?.75:1;ctx.fillRect(x,y,width,27);ctx.globalAlpha=1;
+  if(i===word&&!row){ctx.strokeStyle='#153e2c';ctx.lineWidth=2;ctx.strokeRect(x,y,width,27);ctx.lineWidth=1}
+  if(width>14){ctx.fillStyle='#fff';ctx.fillText(label,x+3,y+18)}
+ }
+ const cursor=(masterTime()-viewStart)/viewSpan*w;ctx.strokeStyle='#c1773f';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cursor,0);ctx.lineTo(cursor,h);ctx.stroke();ctx.lineWidth=1;
+}
+function spectrumImage(uri){
+ if(!spectrumImageCache.has(uri)){
+  const item={image:new Image(),ready:false,error:false};spectrumImageCache.set(uri,item);
+  item.image.onload=()=>{item.ready=true;drawSpectrogram()};item.image.onerror=()=>{item.error=true;drawSpectrogram()};item.image.src=uri;
+ }
+ return spectrumImageCache.get(uri);
+}
+function drawSelection(ctx,w,h){
+ const bounds=wordBounds(current());if(!bounds)return;
+ const x=(bounds[0]-viewStart)/viewSpan*w, right=(bounds[1]-viewStart)/viewSpan*w;
+ ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(x,0,right-x,h);ctx.strokeStyle='rgba(255,231,153,.9)';ctx.strokeRect(x+.5,.5,Math.max(0,right-x-1),h-1);
+}
+function drawPlayhead(ctx,w,h){
+ const x=(masterTime()-viewStart)/viewSpan*w;ctx.strokeStyle='#ffbd76';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.lineWidth=1;
+}
+function drawCandidateBoundaries(ctx,w,h){
+ const item=current();if(!item)return;
+ for(const [field,color] of [['primary','#e7b5ff'],['secondary','#ffe08b'],['tertiary','#9fd8ff']]){
+  const source=item[field];if(!source)continue;ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
+  for(const t of [source.start,source.end])if(Number.isFinite(t)&&t>=viewStart&&t<=viewStart+viewSpan){const x=(t-viewStart)/viewSpan*w;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+ }
+ ctx.setLineDash([]);ctx.lineWidth=1;
+}
+function drawSpectrogram(){
+ const [ctx,w,h]=canvasSize(spectrumCanvas),plotH=h-21,track=project.audio[activeSource],info=track.spectrogram;
+ ctx.fillStyle='#070b12';ctx.fillRect(0,0,w,h);ctx.font='11px -apple-system,sans-serif';
+ if(!info){$('spectrumStatus').textContent='此音轨尚未生成频谱';ctx.fillStyle='#ddd';ctx.fillText('此音轨尚未生成频谱',12,24);return}
+ const maxHz=Math.min(Number($('spectrumRange').value),info.frequency_max_hz),off=track.offset||0;let loading=0,failed=0;
+ for(const tile of info.tiles){
+  const tileStart=tile.start+off,tileEnd=tile.end+off,a=Math.max(viewStart,tileStart),b=Math.min(viewStart+viewSpan,tileEnd);
+  if(b<=a)continue;
+  const image=spectrumImage(tile.uri);if(image.error){failed++;continue}if(!image.ready){loading++;continue}
+  const sx=(a-tileStart)/(tile.end-tile.start)*tile.width,sw=(b-a)/(tile.end-tile.start)*tile.width;
+  const sy=tile.height*(1-maxHz/info.frequency_max_hz),sh=tile.height-sy,dx=(a-viewStart)/viewSpan*w,dw=(b-a)/viewSpan*w;
+  ctx.drawImage(image.image,sx,sy,sw,sh,dx,0,dw,plotH);
+ }
+ $('spectrumStatus').textContent=failed?'频谱图片加载失败，请保留页面旁的素材目录':loading?'正在加载频谱…':`${track.name} · 16 kHz 采样 · 分析窗约 0.064 秒`;
+ drawSelection(ctx,w,plotH);drawCandidateBoundaries(ctx,w,plotH);
+ for(const [y,label] of [[1,(maxHz/1000)+' kHz'],[plotH/2,(maxHz/2000)+' kHz'],[plotH-13,'0 kHz']]){ctx.fillStyle='rgba(0,0,0,.58)';ctx.fillRect(2,y,52,13);ctx.fillStyle='#fff';ctx.fillText(label,5,y+10)}
+ ctx.fillStyle='#c9d5c8';const step=viewSpan<=12?1:viewSpan<=24?2:5;
+ for(let t=Math.ceil(viewStart/step)*step;t<=viewStart+viewSpan;t+=step)ctx.fillText(t+'s',(t-viewStart)/viewSpan*w+3,h-4);
+ drawPlayhead(ctx,w,h);
+}
+function drawFlux(){
+ const [ctx,w,h]=canvasSize(fluxCanvas),track=project.audio[activeSource],info=track.spectrogram;
+ ctx.fillStyle='#10251e';ctx.fillRect(0,0,w,h);if(!info?.flux?.points){ctx.fillStyle='#ddd';ctx.fillText('此音轨尚未生成变化曲线',12,24);return}
+ drawSelection(ctx,w,h);ctx.strokeStyle='#82dfa4';ctx.lineWidth=1.2;ctx.beginPath();let started=false;const off=track.offset||0,scale=info.flux.display_scale||1;
+ for(const [t,value] of info.flux.points){const absolute=t+off;if(absolute<viewStart-.05)continue;if(absolute>viewStart+viewSpan+.05)break;const x=(absolute-viewStart)/viewSpan*w,y=h-4-clamp(value/scale,0,1)*(h-8);if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}
+ ctx.stroke();ctx.lineWidth=1;drawPlayhead(ctx,w,h);
+}
+function draw(){drawOverview();drawDetail();drawSpectrogram();drawFlux()}
+function centerTime(t){viewSpan=Number($('zoom').value);viewStart=clamp(t-viewSpan/2,0,Math.max(0,project.duration-viewSpan));render()}
+function centerWord(){const w=current(),p=project.phrases[line];centerTime(Number.isFinite(w?.start)?w.start:Number.isFinite(p.start)?p.start:0)}
+function selectLine(i){line=clamp(i,0,project.phrases.length-1);word=0;loopRange=null;$('loop').classList.remove('active');$('loop').textContent='循环：关';centerWord()}
+async function playRange(a,b){if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a){say('该区间尚未定位或时长为零');return}try{await sourceReady;player.pause();await seekPrecise(Math.max(0,a-.18));loopRange={start:Math.max(0,a-.18),end:Math.min(project.duration,b+.22),repeat:$('loop').classList.contains('active')};await player.play()}catch(e){say('浏览器未能定位或播放音频')}}
+function playWord(){const w=current();if(w)playRange(w.start,w.end)}
+function tick(){let t=masterTime();$('clock').textContent=format(t);$('play').textContent=player.paused?'播放':'暂停';if(loopRange&&!player.paused&&t>=loopRange.end){if(loopRange.repeat)seek(loopRange.start);else{player.pause();loopRange=null}}draw();requestAnimationFrame(tick)}
+function xTime(event,canvas,start,span){const rect=canvas.getBoundingClientRect();return clamp(start+(event.clientX-rect.left)/rect.width*span,0,project.duration)}
+overview.addEventListener('pointerdown',e=>{const t=xTime(e,overview,0,project.duration);seek(t);centerTime(t)});
+for(const canvas of [spectrumCanvas,fluxCanvas])canvas.addEventListener('pointerdown',e=>seek(xTime(e,canvas,viewStart,viewSpan)));
+$('spectrumRange').onchange=drawSpectrogram;
+detail.addEventListener('pointerdown',e=>{const rect=detail.getBoundingClientRect(),y=e.clientY-rect.top,t=xTime(e,detail,viewStart,viewSpan);if(y>=120&&y<=153){const p=project.phrases[line],matches=p.words.map((w,i)=>({w,i})).filter(x=>wordBounds(x.w)&&t>=x.w.start-viewSpan/rect.width*6&&t<=x.w.end+viewSpan/rect.width*6);if(matches.length){const hit=matches.find(x=>x.i===word)||matches[0];word=hit.i;const w=hit.w,tol=viewSpan/rect.width*7;drag={mode:Math.abs(t-w.start)<tol?'start':Math.abs(t-w.end)<tol?'end':'move',origin:t,start:w.start,end:w.end,changed:false};detail.setPointerCapture(e.pointerId);render();return}}seek(t)});
+detail.addEventListener('pointermove',e=>{if(!drag)return;const t=xTime(e,detail,viewStart,viewSpan),delta=t-drag.origin,w=current();let a=drag.start,b=drag.end;if(drag.mode==='start')a=clamp(drag.start+delta,0,b);else if(drag.mode==='end')b=clamp(drag.end+delta,a,project.duration);else{let d=clamp(delta,-a,project.duration-b);a+=d;b+=d}if(Math.abs(a-w.start)>.002||Math.abs(b-w.end)>.002){w.start=round(a);w.end=round(b);w.state='edited';drag.changed=true;render()}});
+detail.addEventListener('pointerup',()=>{if(drag?.changed){saveLocal();say('已调整，需重新听审并标记')}drag=null});detail.addEventListener('pointercancel',()=>{if(drag?.changed)saveLocal();drag=null});
+$('play').onclick=async()=>{loopRange=null;try{await sourceReady;player.paused?await player.play():player.pause()}catch(e){say('浏览器未能播放音频')}};$('prev').onclick=()=>selectLine(line-1);$('next').onclick=()=>selectLine(line+1);$('phrasePlay').onclick=()=>{const p=project.phrases[line];playRange(p.start,p.end)};$('wordPlay').onclick=playWord;$('loop').onclick=e=>{e.currentTarget.classList.toggle('active');e.currentTarget.textContent='循环：'+(e.currentTarget.classList.contains('active')?'开':'关');if(loopRange)loopRange.repeat=e.currentTarget.classList.contains('active')};
+$('zoom').onchange=()=>centerTime(masterTime());$('windowPrev').onclick=()=>centerTime(viewStart);$('windowNext').onclick=()=>centerTime(viewStart+viewSpan);$('center').onclick=centerWord;$('centerPlayhead').onclick=()=>centerTime(masterTime());$('phraseSelect').onchange=e=>selectLine(Number(e.target.value));
+for(const field of ['start','end']){$(field).onchange=e=>{if(e.target.value===''){say('时间不能为空');render();return}setWord(field,Number(e.target.value))}}
+document.querySelectorAll('[data-field]').forEach(b=>b.onclick=()=>{const w=current(),f=b.dataset.field;if(Number.isFinite(w?.[f]))setWord(f,w[f]+Number(b.dataset.delta));else say('请先输入时间')});
+$('verify').onclick=()=>{const w=current();if(wordBounds(w)&&w.end>w.start){w.state='verified';saveLocal();say('已由用户标记听审');render()}};$('reset').onclick=()=>{const w=current(),x=w.estimate||w.primary||w.secondary||w.tertiary;if(x){w.start=x.start;w.end=x.end;w.state=w.estimate?'estimated':'auto';saveLocal();say('已恢复当前综合候选，仍需听审');render()}};
+$('source').onchange=e=>{const t=masterTime(),playing=!player.paused;activeSource=Number(e.target.value);sourceReady=loadSource(activeSource,t,playing);sourceReady.catch(()=>say('浏览器未能加载音频'));draw()};$('speed').onchange=e=>{player.playbackRate=Number(e.target.value);if('preservesPitch' in player)player.preservesPitch=true};$('stemOffset').onchange=e=>{if(project.audio.length<2)return;const n=Number(e.target.value);if(Number.isFinite(n)){project.audio[1].offset=n;saveLocal();say('已修改人声轨零点；请重新核对')}else e.target.value=project.audio[1].offset};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify(serialize(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=project.title.replace(/[\\/:*?"<>|]/g,'_')+'-逐字时间轴.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);saveLocal();say('已导出时间轴 JSON')};
+$('import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;restore(JSON.parse(await f.text()));$('stemOffset').value=project.audio[1]?.offset||0;saveLocal();say('已恢复时间轴');render()}catch(err){say('导入失败：'+err.message)}e.target.value=''};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(masterTime()+(e.key==='ArrowRight'?.04:-.04))}});window.addEventListener('resize',draw);
+project.audio.forEach((a,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=a.name;$('source').append(o)});project.phrases.forEach((p,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=String(p.index).padStart(2,'0')+' · '+p.lyric;$('phraseSelect').append(o)});$('thirdLegend').hidden=!project.model_labels[2];$('stemOffset').disabled=project.audio.length<2;$('audioDuration').textContent='/ '+format(project.duration);try{const saved=localStorage.getItem(key);if(saved){restore(JSON.parse(saved),{upgradeAuto:true});$('saved').textContent='已恢复人工修改；自动候选使用当前版本'}}catch(e){$('saved').textContent='浏览器保存不可用或内容不兼容，请导出 JSON'}$('stemOffset').value=project.audio[1]?.offset||0;sourceReady=loadSource(0,0,false);sourceReady.catch(()=>say('浏览器未能加载音频'));centerWord();requestAnimationFrame(tick);
+</script>
+</body>
+</html>

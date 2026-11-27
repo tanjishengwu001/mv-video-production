@@ -1,0 +1,8 @@
+stable-ts==2.19.1
+faster-whisper==1.2.1
+demucs==4.1.0
+torch==2.8.0
+torchaudio==2.8.0
+numpy==2.4.6
+scipy==1.17.1
+matplotlib==3.11.2

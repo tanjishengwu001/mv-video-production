@@ -1,0 +1,45 @@
+{
+  "schema": "mv-h3-performance-plan-v1",
+  "mode": "singing",
+  "id": "E01-S03-C007-v1",
+  "master_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "master_start": 12.0,
+  "master_end": 16.5,
+  "language": "中文普通话",
+  "scene": "黄昏的工作室。<Subject 1> 坐在木桌旁，北窗在画面左侧，背景暖台灯亮着。",
+  "lines": [
+    { "speaker": "主唱林夏", "text": "知否，知否", "occurrence": "第一段主歌第 1 遍", "subject": 1 }
+  ],
+  "subjects": [
+    { "description": "主唱林夏，齐耳短发，米色针织衫", "picture_indices": [1] }
+  ],
+  "references": [
+    { "path": "refs/linxia-portrait.png", "role": "林夏的五官、发型与服装" },
+    { "path": "refs/studio-front.png", "role": "工作室正面广角，本镜的空间与来光" }
+  ],
+  "words": [
+    { "text": "知", "start": 12.40, "end": 12.62, "state": "candidate", "basis": "stable-ts 与 Suno 字头相差 0.02 秒，取中值，待听审" },
+    { "text": "否", "start": 12.66, "end": 12.95, "state": "candidate", "basis": "stable-ts 候选" },
+    { "text": "知", "start": 13.10, "end": 13.32, "state": "candidate", "basis": "stable-ts 候选" },
+    { "text": "否", "start": 13.36, "end": null, "state": "candidate", "basis": "自动字尾 13.60 偏短，频谱显示元音延续，字尾随实际声线" }
+  ],
+  "performance": [
+    { "label": "吸气准备", "kind": "lead_in", "start": 12.20, "end": 12.40, "state": "candidate", "basis": "人声轨可听到吸气",
+      "voice": "轻吸气，无声", "mouth": "双唇微开，舌尖抵上齿龈准备 zh", "expression": "目光从窗外收回到镜头左侧", "subject": 1 },
+    { "label": "吐字", "kind": "singing", "start": 12.40, "end": 13.36, "state": "candidate", "basis": "四字候选覆盖范围",
+      "voice": "中弱力度，两组“知否”之间有短顿", "mouth": "zh 展唇→ou 圆唇，下颌小幅开合，两组之间唇不完全闭合", "expression": "眉心微收，带疑问", "subject": 1 },
+    { "label": "“否”拖腔", "kind": "sustain", "start": 13.36, "end": 15.90, "state": "candidate", "basis": "谐波持续到约 15.9 秒，待听审",
+      "voice": "ou 元音延长，后半段轻微颤音并渐弱", "mouth": "保持圆唇与半开下颌，颤音时下颌细微起伏，不闭口", "expression": "眼睑缓慢下垂，嘴角不收成微笑", "subject": 1 },
+    { "label": "收声", "kind": "release", "start": 15.90, "end": 16.40, "state": "candidate", "basis": "声线消退",
+      "voice": "气声收尾", "mouth": "圆唇松开，双唇自然合拢", "expression": "低眼看向左手", "subject": 1 }
+  ],
+  "camera": "35 mm lens，与眼睛等高的胸上中近景，固定机位。<Subject 1> 在左三分线，近眼对焦，唇部和下颌清楚。",
+  "lighting_environment": "北窗透过薄帘形成 Soft Side Light，背光侧仍看得清唇角；Kodak VISION3 500T look，暗墙有细颗粒。环境安静，歌声居前。",
+  "ending": "尾音收尽后下颌放松，视线落向左手，胸上构图保持到下一拍切出。",
+  "request_parameters": {
+    "model": "video/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+    "width": 1280, "height": 736, "seed": 1, "steps": 30,
+    "fast": true, "stream": true, "preview": false, "ref_image_size": "match"
+  },
+  "render": { "fps": 24, "frame_base": 5, "frame_step": 17, "max_frames": 328 }
+}
