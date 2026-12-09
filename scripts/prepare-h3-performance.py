@@ -4,7 +4,7 @@
 支持两种计划格式（字段说明见 references/models/minimax-h3.md，
 JSON Schema 见 assets/h3-plan.schema.json）：
 
-- ``mv-h3-singing-plan-v1``：旧版单一主唱计划，行为与输出保持不变。
+- ``mv-h3-singing-plan-v1``：旧版单一主唱计划，沿用原字段与新版播放顺序。
 - ``mv-h3-performance-plan-v1``：演唱或对白计划，支持多句、多说话人、
   叠话（不同人物的区间可以重叠）以及聆听／反应区间。
 
@@ -16,6 +16,7 @@ import base64
 import hashlib
 import json
 import math
+import re
 import shutil
 import tempfile
 import unicodedata
@@ -142,9 +143,31 @@ def mapped_intervals(rows, origin, end, performance=False):
     return result
 
 
-def render_prompt(plan, words, performance):
-    """旧版单一主唱提示词，输出保持不变。"""
-    lines = [f"<Picture {i}>：{r['role']}。" for i, r in enumerate(plan['references'], 1)]
+def singing_opening(performance, duration, video_duration):
+    """Start the actual WAV at frame zero and time the performance relative to it."""
+    result = ['从输出第 0 帧（0.000 秒）立即播放原唱音频 <Audio 1>，从第一个采样按原速连续播放一次。'
+              '保留原有伴奏、停顿和气口，不另加前奏、不重唱、不叠加第二条人声。',
+              '以下时段从本段原声起点计时，人物随实际原唱连续表演。']
+    ordered = sorted(performance, key=lambda row: (row['clip_start'], row.get('_subject', 1)))
+    active = [row for row in ordered if row['kind'] in ACTIVE_KINDS['singing']]
+    if ordered[0]['clip_start'] > 0:
+        t = ordered[0]['clip_start']
+        result.append(f'0.000–{t:.3f} 秒，原声已经播放，人物按原声准备或聆听，尚未唱字。')
+    if active and active[0]['clip_start'] == 0:
+        result.append('第 0 帧直接接住原声的起音或延音，不另加吸气。')
+    for e in ordered:
+        who = f"<Subject {e['_subject']}> " if '_subject' in e else ''
+        result.append(f"{e['clip_start']:.3f}–{e['clip_end']:.3f} 秒，{who}{e['label']}"
+                      f"（{STATES[e['state']]}）。{e['voice']}。{e['mouth']}。{e['expression']}。")
+    if video_duration > duration:
+        result.append(f'原声从 0.000 秒播放至 {duration:.3f} 秒。多出的 {video_duration-duration:.3f} 秒'
+                      '只留在片尾，保持自然余势，不在开头补时，不拉伸或重复原声。')
+    return result
+
+
+def render_prompt(plan, words, opening):
+    """Render a legacy singing plan with the shared playback instructions."""
+    lines = opening + [f"<Picture {i}>：{r['role']}。" for i, r in enumerate(plan['references'], 1)]
     subjects = plan.get('subjects') or []
     if subjects:
         for i, subject in enumerate(subjects, 1):
@@ -155,16 +178,10 @@ def render_prompt(plan, words, performance):
     lines += [f"场景与人物：{plan['scene']}",
               f"演唱者与位置：{plan['singer']}；唱段：{plan['occurrence']}。",
               f"跟随实际上传的 <Audio 1> 原唱连续演唱完整歌词：<d>{plan['lyrics']}</d>。",
-              '以下时间均为音频片内秒数：音频首采样与视频第零帧预期对齐。'
               '保持原唱的起音、句间间隔、换气、拖腔和收声。候选时间用于引导，实际唱腔以参考音频为准。',
               '逐字定位：']
     for word in words:
         lines.append(f"{word['text']}：{interval_text(word)}（{STATES[word['state']]}）。")
-    lines.append('连续演唱动作：')
-    for event in performance:
-        lines.append(f"{event['clip_start']:.3f}–{event['clip_end']:.3f} 秒，{event['label']}"
-                     f"（{STATES[event['state']]}）：声音：{event['voice']}；"
-                     f"嘴唇与下颌：{event['mouth']}；微表情：{event['expression']}。")
     lines += closing_lines(plan)
     return '\n'.join(lines) + '\n'
 
@@ -269,8 +286,8 @@ def validate_performance_plan(plan, origin, end):
     return mode, lines, words, performance, names, warnings
 
 
-def render_performance_prompt(plan, mode, lines, words, performance, names):
-    out = [f"<Picture {i}>：{r['role']}。" for i, r in enumerate(plan['references'], 1)]
+def render_performance_prompt(plan, mode, lines, words, performance, names, opening):
+    out = opening + [f"<Picture {i}>：{r['role']}。" for i, r in enumerate(plan['references'], 1)]
     subjects = plan.get('subjects') or []
     if subjects:
         for i, subject in enumerate(subjects, 1):
@@ -292,20 +309,22 @@ def render_performance_prompt(plan, mode, lines, words, performance, names):
                    f"<d>{line['text']}</d>")
     rule = ('保持原唱的起音、句间间隔、换气、拖腔和收声。' if mode == 'singing' else
             '保持原声的语速、停顿、重音、气口和叠话；只有正在发声的人物张口，其余人物按聆听区间表演。')
-    out.append('以下时间均为音频片内秒数：音频首采样与视频第零帧预期对齐。'
-               f'{rule}候选时间用于引导，实际发声以参考音频为准。')
+    if mode == 'dialogue':
+        out.append('以下时间均为音频片内秒数，音频首采样与视频第零帧对齐。')
+    out.append(f'{rule}候选时间用于引导，实际发声以参考音频为准。')
     out.append('逐字定位：')
     for index, line in enumerate(lines, 1):
         if len(lines) > 1:
             out.append(f"第 {index} 句（<Subject {line['_subject']}>）：")
         for word in (w for w in words if w['line'] == index):
             out.append(f"{word['text']}：{interval_text(word, '未定位，跟随原声')}（{STATES[word['state']]}）。")
-    out.append('连续表演动作：')
-    for event in performance:
-        who = f"<Subject {event['_subject']}> " if len(names) > 1 else ''
-        out.append(f"{event['clip_start']:.3f}–{event['clip_end']:.3f} 秒，{who}{event['label']}"
-                   f"（{STATES[event['state']]}）：声音：{event['voice']}；"
-                   f"嘴唇与下颌：{event['mouth']}；微表情：{event['expression']}。")
+    if mode == 'dialogue':
+        out.append('连续表演动作：')
+        for event in performance:
+            who = f"<Subject {event['_subject']}> " if len(names) > 1 else ''
+            out.append(f"{event['clip_start']:.3f}–{event['clip_end']:.3f} 秒，{who}{event['label']}"
+                       f"（{STATES[event['state']]}）：声音：{event['voice']}；"
+                       f"嘴唇与下颌：{event['mouth']}；微表情：{event['expression']}。")
     out += closing_lines(plan)
     return '\n'.join(out) + '\n'
 
@@ -422,12 +441,15 @@ def prepare(audio, plan_path, output):
         if key in plan and integer(plan, key) > len(refs):
             raise ValueError(f'{key} is outside the reference list.')
 
+    opening = singing_opening(performance, end-origin, Decimal(frames)/fps) if mode == 'singing' else []
     if legacy:
-        prompt = render_prompt(plan, words, performance)
+        prompt = render_prompt(plan, words, opening)
         if not subjects:
             warnings.append('The singer is not explicitly linked to a <Picture N>; review subjects and reference roles.')
     else:
-        prompt = render_performance_prompt(plan, mode, lines, words, performance, names)
+        prompt = render_performance_prompt(plan, mode, lines, words, performance, names, opening)
+    if mode == 'singing' and re.search(r'<Video\s+\d+>', prompt, re.IGNORECASE):
+        raise ValueError('This singing package contains images and one WAV only. Remove the missing video reference.')
     if has_keyframe:
         warnings.append('Local mixed-conditioning experiment: reference and keyframe inputs do not follow the official mutually exclusive modes; verify deployment support and results.')
     if any(r['state'] != 'verified' for r in words + performance):
@@ -478,6 +500,13 @@ def prepare(audio, plan_path, output):
         (staging/'plan.json').write_bytes(plan_bytes)
         (staging/'prompt.txt').write_text(prompt, encoding='utf-8')
         (staging/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        packed = json.loads((staging/'request.json').read_bytes())
+        if (packed['prompt'] != (staging/'prompt.txt').read_text(encoding='utf-8')
+                or digest(packed['prompt'].encode('utf-8')) != manifest['prompt_sha256']
+                or base64.b64decode(packed['ref_audios'][0], validate=True) != reference_wav):
+            raise ValueError('Final prompt or reference audio changed during packaging.')
+        if opening and not packed['prompt'].startswith('\n'.join(opening)+'\n'):
+            raise ValueError('Missing initial audio playback or vocal instructions.')
         if output.exists():
             raise ValueError('Output directory appeared during preparation; no files overwritten.')
         staging.rename(output)

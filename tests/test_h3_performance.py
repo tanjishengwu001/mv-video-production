@@ -62,6 +62,49 @@ class PerformancePlanTests(unittest.TestCase):
         self.assertNotIn('[Chinese]', request['prompt'])
         self.assertEqual(manifest['status'], 'prepared_not_submitted')
 
+    def test_audio_starts_before_performance_and_edit_range_stays_out(self):
+        plan = self.load('h3-singing-plan.example.json')
+        plan['master_end'] = 17.25
+        plan['edit_range'] = [0.292, 2.125]
+        plan['words'][0]['start'] = 12.629
+        plan['words'][0]['end'] = 12.65
+        plan['performance'][0]['end'] = 12.629
+        plan['performance'][1]['start'] = 12.629
+        manifest, request = self.run_plan(plan)
+        text = request['prompt']
+        self.assertTrue(text.startswith('从输出第 0 帧（0.000 秒）立即播放原唱音频 <Audio 1>'))
+        self.assertEqual(len(request['ref_audios']), 1)
+        self.assertEqual(len(request['ref_images']), 2)
+        self.assertNotIn('ref_videos', request)
+        self.assertNotIn('<Video', text)
+        self.assertNotIn('0.292', text)
+        self.assertNotIn('2.125', text)
+        self.assertLess(text.index('0.000–0.629 秒'),text.index('0.629–1.360 秒'))
+        self.assertLess(text.index('0.629–1.360 秒'),text.index('<Picture 1>'))
+        self.assertEqual(text.count('0.000–0.629 秒'),1)
+        self.assertIn('多出的 0.625 秒只留在片尾',text)
+        self.assertEqual(manifest['render']['num_frames'],141)
+        self.assertEqual(manifest['audio']['leading_silence_added_samples'],0)
+        self.assertEqual(manifest['prompt_sha256'], MODULE.digest(text.encode()))
+        self.assertEqual(base64.b64decode(request['ref_audios'][0]),
+                         (self.root / 'out-1/reference.wav').read_bytes())
+
+    def test_first_frame_vocal_does_not_invent_a_lead_in(self):
+        plan = self.load('h3-singing-plan.example.json')
+        plan['performance'].pop(0)
+        plan['performance'][0]['start'] = plan['master_start']
+        plan['words'][0]['start'] = plan['master_start']
+        _, request = self.run_plan(plan)
+        self.assertIn('第 0 帧直接接住原声',request['prompt'])
+        self.assertNotIn('尚未唱字',request['prompt'])
+
+    def test_no_unprovided_media_in_singing_request(self):
+        plan = self.load('h3-singing-plan.example.json')
+        plan['camera'] = 'Follow <Video 1>.'
+        with self.assertRaisesRegex(ValueError,'missing video reference'):
+            self.run_plan(plan)
+        self.assertFalse((self.root / 'out-1').exists())
+
     def test_dialogue_example_prepares_with_overlapping_speakers(self):
         manifest, request = self.run_plan(self.load('h3-dialogue-plan.example.json'))
         prompt = request['prompt']

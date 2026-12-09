@@ -1,0 +1,8 @@
+# Python 字节码与测试缓存
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# macOS 系统文件
+.DS_Store

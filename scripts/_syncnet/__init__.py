@@ -1,0 +1,1 @@
+"""SyncNet and S3FD from joonson/syncnet_python (MIT), revision 907c0b579c2e2d83f0eae1b2ac9e720cde4e5623."""

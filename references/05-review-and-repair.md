@@ -26,13 +26,38 @@
 > [!WARNING]
 > **切点移动 ≠ 同步修正**：如果把成片切入点和源素材入点同时往后推相同帧数，音画相对关系一帧没变。调同步只动 `picture_advance_frames`。
 
+## 逐人检测与移帧
+
+1. 按[独立口型环境](setup.md#独立口型环境)安装。输入整条原始回片、与其零点对应的连续参考 WAV 和**未移帧**的剪入范围。可附同起点人声。已提前过的试剪片只用于比较。核对音轨截取起点、遍次和人物位置。
+2. 用 `scan` 同时查看完整回片、真实剪入段以及头中尾。以下示例使用 24 fps 的源帧，右端不包含在内。
+
+```sh
+L="$MV_SKILL_DIR/scripts/mv-lipsync"
+"$L" scan take.mp4 guide.wav --vocal vocal.wav --cut 48 120 --output scan.json
+```
+
+默认搜索前后 3 秒。触及搜索边界或疑似更大错位时，增大 `--radius` 后重测，确认有足够的重叠。双人固定站位可用 `--faces pair`，左右仅指画面位置。先确认谁在唱。遮挡、换位或两位演唱者的偏差不同时，不对两个人取平均。
+
+- `people[].metrics` 按 mix、vocal、returned 分列。前两项对应原唱与同源人声，后一项对应回片伴音。只用可见发声者对母版的测量做移帧判断。`sound_only` 仅反映声轨与声轨的频谱匹配。
+- `lag25` 正值表示画面晚，单位为 1/25 秒。报告保留备选峰、覆盖、边界和已知延迟校准。人为推迟声音 3 个分析帧时，偏差应减少 3 帧。遇到相似音节、短窗口歧义或头中尾冲突，`review` 会留下原因，并把建议帧数留空。结合原唱字头、换气、口腔开合和前后唱词定位，不能把空值填成零。
+- `picture_advance_frames` 是按素材真实帧率换算的总偏移。若当前剪点已提前 2 帧，新判断需提前 6 帧，则相对现有版本再提前 4 帧。传给 `shift` 的总量仍为 6。
+
+3. 仅在固定偏差有依据时试移。提供同一剪入区间的原声剪辑，音频从零开始且时长与镜长吻合，编码须可直接封装到 MP4。需要居中裁切时加 `--crop-16-9`。
+
+```sh
+"$L" shift take.mp4 --cut 48 120 --advance 6 --audio-clip zero.mp4 --output try06.mp4
+"$L" scan try06.mp4 zero.mp4 --output verify06.json
+```
+
+工具检查恒定帧率、实际时间戳、源帧边界及导出帧数，复制原声并逐采样核对。输出为新 MP4 和同名 JSON，遇到已有文件、越界或时基异常即停。没有重绘、补帧、变速或远程提交。短片复测容易丢失上下文，要与完整回片中的相同唱词交叉核对。最后和原剪点在同一母版时段原速对照听看，保留仍不确定的字，区分技术候选和听审结论。
+
 ## 怎样检查真实发声与辅助测量
 
 - **锚点记录**：把头、中、尾的判断锚点记成母版秒数或帧号——双唇闭合释放、元音开合转换、换气停顿、长音保持到消退、对白重音与收尾。双唇准备可略早于声音，结合前后连续动作判断。
 - **波形互相关候选**：
 
 ```sh
-mv-audio-python "$MV_SKILL_DIR/scripts/measure-audio-lag.py" reference.wav generated.mp4 --fps 24
+mv-audio-python "$MV_SKILL_DIR/scripts/measure-audio-lag.py" reference.wav generated.mp4 --fps 24 --max-lag 3
 ```
 
   输出 `lag_seconds_generated_minus_reference > 0` 表示生成声轨比参考晚，`candidate_source_frame_adjustment` 是换算出的源帧调整候选。可分段测头、中、尾看是否有漂移；相关性低时直接回母版看嘴。若另用第三方口型同步评分工具，先用人为延迟已知帧数的副本校验它的正负号。

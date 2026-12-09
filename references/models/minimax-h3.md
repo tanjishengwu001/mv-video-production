@@ -5,6 +5,12 @@
 
 本技能内置官方英文手册固定快照，按需查阅：[基础模式手册](../official-minimax-h3/base-en.txt)、[参考模式手册](../official-minimax-h3/ref-en.txt)、[来源与校验值](../official-minimax-h3/来源与版本.md)。具体任务与官方手册不一致时，以用户明确约定为准并如实记录差异。
 
+## 演唱镜头的第一句
+
+本技能的演唱请求使用参考图和一段原唱 WAV。第一句写“从输出第 0 帧（0.000 秒）立即播放原唱音频 `<Audio 1>`，从第一个采样按原速连续播放一次”。随后写本段音频内的准备、起唱、延音、接唱、收声和尾部余量。参考图负责画面，首字跟随原唱。见[首镜反例与时序核对](../04-performance-and-mouth.md#先从第-0-帧播放原声再指定表演时段)。
+
+要沿用原唱及伴奏时，写明原声只播放一次，歌手按这段声音做口型。手册里的 `audio reuse` 描述复用原声的意图，`audio reference` 也可以只表示借用音色或节奏。提示词无法保证模型锁定时间，回片仍需贴回母版核对。
+
 ## 对白、歌词与画面文字
 
 - 人物实际唱出或说出的原文放进 `<d>...</d>`，保留原文字词与标点；人物身份、音色、语气、动作、微表情全部写在标签外。
@@ -13,7 +19,7 @@
 
 ## 参考标签与人物身份
 
-- 按上传数组的实际顺序（从 1 开始）用 `<Picture N>`、`<Audio N>`、`<Video N>` 指代参考素材，不能只写“图 1／参考图 2”。
+- 按实际上传顺序从 1 开始编号。图片用 `<Picture N>`，唯一的原声音频用 `<Audio 1>`。只引用请求中存在的素材。
 - 用 `<Subject N>` 定义贯穿镜头的人物或主体，写明其外貌取自哪些 `<Picture N>`（如 `<Subject 1>：林夏；参考素材：<Picture 1>`）；场景、服装、道具来源同样写清。
 - `<Subject N>` 是提示词语义标签，不是独立锁脸字段。角色参考图要求见[场景与角色参考](../02-scene-and-character-refs.md#角色清晰的单人定妆图)。
 
@@ -45,7 +51,7 @@
 ### 两种 Schema
 
 - **`mv-h3-performance-plan-v1`（推荐）**：统一支持 `mode: "singing"` 与 `mode: "dialogue"`，支持单人、多人对话、叠话及听者反应。
-- **`mv-h3-singing-plan-v1`（兼容旧版）**：旧版单一主唱计划（顶层 `lyrics`、`occurrence`、`singer`），行为与输出字节完全保持不变。
+- **`mv-h3-singing-plan-v1`（兼容旧版）**：旧版单一主唱计划（顶层 `lyrics`、`occurrence`、`singer`），保留输入字段，新生成的演唱提示词也先写原声播放指令。
 
 ### `mv-h3-performance-plan-v1` 核心字段
 
@@ -76,5 +82,5 @@ python3 "$MV_SKILL_DIR/scripts/prepare-h3-performance.py" \
 ```
 
 - 输出：`reference.wav`、`reference-N.*`、`plan.json`、`prompt.txt`、`request.json`、`manifest.json`。目标目录已存在会拒绝覆盖；校验失败不留半成品目录。
-- `manifest.json` 状态固定为 `prepared_not_submitted`。提交前反解核对 `ref_audios[0]` 与 `reference.wav` 一致、提示词含完整台词／唱词与尾部动作。
+- `manifest.json` 状态固定为 `prepared_not_submitted`。脚本回读请求，核验正文、摘要与 WAV。若另有发送脚本，在发送处再对照最终正文和预排稿，确认播放指令仍在第一句，起唱前的动作、跨剪口的延音与尾部说明仍在，剪辑范围未被改写为表演区间。
 - 提交程序发送 `request.json` 原始字节（若覆盖参数则另存真实发送字节与新 SHA-256），并把服务返回的任务 ID、进度、返回帧数、原始视频与模型声轨归档到版本目录。

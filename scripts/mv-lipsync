@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+python=${MV_LIPSYNC_HOME:-"$HOME/.local/share/mv-lipsync"}/venv/bin/python
+if [ ! -x "$python" ]; then echo "Run $here/install-lipsync-tools.sh first" >&2; exit 1; fi
+export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+unset PYTHONPATH PYTHONHOME
+exec "$python" -s "$here/lip_sync.py" "$@"

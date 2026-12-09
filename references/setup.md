@@ -24,10 +24,29 @@ mv-audio-python -c 'import stable_whisper, faster_whisper, demucs, scipy, matplo
 - `align-lyrics.py` 优先读取 `~/.local/share/mv-audio/models/turbo` 下的本地 CTranslate2 权重，未找到时按 `--model turbo`（或 `--model large-v3`）下载到 Hugging Face 用户缓存。
 - `demucs` 首次运行会下载 `htdemucs` 权重到 Torch 用户缓存。
 
+## 独立口型环境
+
+在技能目录运行。需要 `uv`、FFmpeg、ffprobe，首次下载另需 curl。运行时读取技能内的模型代码、专用 Python 环境和经校验的两个权重。受检工程只需提供媒体与帧号。
+
+```sh
+"$MV_SKILL_DIR/scripts/install-lipsync-tools.sh"
+"$MV_SKILL_DIR/scripts/mv-lipsync" check
+```
+
+默认安装到 `~/.local/share/mv-lipsync`，可在安装和使用时设置同一个绝对路径 `MV_LIPSYNC_HOME`。安装器以 Python 3.11 和 `scripts/requirements-lipsync.txt` 创建专用环境。SyncNet 与 S3FD 推理代码取自 [SyncNet](https://github.com/joonson/syncnet_python/tree/907c0b579c2e2d83f0eae1b2ac9e720cde4e5623)，保留 [MIT 许可](../scripts/_syncnet/LICENSE.md)。环境及权重不进入技能仓库。
+
+离线安装可预先把 `syncnet_v2.model` 和 `sfd_face.pth` 放进该环境根目录的 `models/`，同时确保 uv 缓存备齐。安装器只下载缺失的权重。每次检测前按 [固定摘要](../scripts/lip_sync.py) 校验 SHA-256，校验失败即停，核实来源后单独更换损坏文件。正常检测和移帧均不联网。
+
 ## 运行单元测试
 
 修改脚本、计划 Schema 或模板后，在技能根目录运行标准库测试套件：
 
 ```sh
 python3 -m unittest discover -s tests -v
+```
+
+安装口型环境后，可用已知大偏移和方向相反的样本验证检测符号、局部冲突及源帧边界。
+
+```sh
+MV_TEST_LIPSYNC=1 "${MV_LIPSYNC_HOME:-$HOME/.local/share/mv-lipsync}/venv/bin/python" -m unittest discover -s tests -p test_lipsync.py -v
 ```
